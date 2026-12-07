@@ -16,19 +16,60 @@ const CAM = new Map();
 const TAN = Math.tan(THREE.MathUtils.degToRad(42 / 2));
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-// Mausrad: heranzoomen zum Mauszeiger, herauszoomen wie gewohnt (zur Bildmitte). Der Schalter wird vor
-// OrbitControls gesetzt (Capture-Phase am selben Element); Gesten (Pinch) bleiben beim Standard.
-function WheelToCursor() {
-  const controls = useThree((st) => st.controls);
+// Mausrad (eigene Behandlung, OrbitControls-Zoom aus): heranzoomen zum Punkt unter dem Mauszeiger, herauszoomen
+// zur Bildmitte. Kamera UND Drehpunkt werden gemeinsam auf den Punkt zu skaliert – so bleibt der Abstand zum
+// Drehpunkt zur Szene passend und jede Raststufe wirkt gleich stark (vorher wanderte der Drehpunkt ab).
+// Schritt nach Drehweg des Rads: eine Raststufe ≈ 100 px ≈ 12 %; viele kleine Ereignisse summieren sich.
+const ZOOM_PER_100PX = 0.88;
+const ZOOM_EASE = 14; // Glättung: Anteil je Sekunde (≈ 150–200 ms bis der Schritt ausgeführt ist)
+function WheelZoom({ onUser }) {
+  const { camera, controls, gl } = useThree();
+  const pend = useRef({ k: 0, p: null }); // noch auszuführender Zoom (Logarithmus des Faktors) und sein Bezugspunkt
   useEffect(() => {
-    const el = controls?.domElement;
-    if (!el) return undefined;
-    const wheel = (e) => { controls.zoomToCursor = e.deltaY < 0; };
-    const reset = () => { controls.zoomToCursor = false; };
-    el.addEventListener('wheel', wheel, { capture: true, passive: true });
-    el.addEventListener('pointerdown', reset, true);
-    return () => { el.removeEventListener('wheel', wheel, { capture: true }); el.removeEventListener('pointerdown', reset, true); reset(); };
-  }, [controls]);
+    const el = gl.domElement;
+    if (!controls || !el) return undefined;
+    controls.enableZoom = false;
+    const ray = new THREE.Raycaster(); const ndc = new THREE.Vector2(); const plane = new THREE.Plane(); const hit = new THREE.Vector3();
+    const wheel = (e) => {
+      e.preventDefault();
+      const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+      if (!px) return;
+      const k = (-Math.max(-300, Math.min(300, px)) / 100) * Math.log(ZOOM_PER_100PX); // <0: heran, >0: weg
+      let p = null; // null = Drehpunkt (Bildmitte)
+      if (k < 0) {
+        const r = el.getBoundingClientRect();
+        ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        ray.setFromCamera(ndc, camera);
+        plane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), controls.target);
+        const dist = camera.position.distanceTo(controls.target);
+        // nur ein Punkt vor der Kamera und nicht weiter als das Dreifache des Drehpunkt-Abstands
+        if (ray.ray.intersectPlane(plane, hit) && hit.distanceTo(camera.position) < dist * 3) p = hit.clone();
+      }
+      // Richtungswechsel: Rest verwerfen, sonst Bezugspunkt der neuesten Drehung
+      if (Math.sign(pend.current.k) !== Math.sign(k)) pend.current.k = 0;
+      pend.current.k += k; pend.current.p = p;
+      if (reducedMotion()) apply(pend.current.k);
+      onUser?.();
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => { el.removeEventListener('wheel', wheel); controls.enableZoom = true; pend.current.k = 0; };
+  }, [camera, controls, gl, onUser]);
+
+  const apply = (k) => {
+    const dist = camera.position.distanceTo(controls.target);
+    const s = Math.max(controls.minDistance / dist, Math.min(controls.maxDistance / dist, Math.exp(k)));
+    const p = pend.current.p || controls.target.clone();
+    camera.position.sub(p).multiplyScalar(s).add(p);
+    controls.target.sub(p).multiplyScalar(s).add(p);
+    controls.update();
+    pend.current.k -= k;
+    if (Math.abs(pend.current.k) < 1e-4 || s !== Math.exp(k)) pend.current.k = 0;
+  };
+  useFrame((_, dt) => {
+    const { k } = pend.current;
+    if (!controls || !k) return;
+    apply(Math.abs(k) < 1e-3 ? k : k * Math.min(1, dt * ZOOM_EASE));
+  });
   return null;
 }
 
@@ -219,7 +260,7 @@ const Scene = forwardRef(function Scene(props, ref) {
         {opts.transfers && <Transfers pairs={view.transfers} byId={view.byId} Y={Y} />}
         <Labels items={labelItems} overlay={overlay} />
         <CameraRig api={rig} Y={Y} SY={SY} exag={opts.exag} selected={selected} />
-        <WheelToCursor />
+        <WheelZoom onUser={onUserCamera} />
         <OrbitControls makeDefault target={t0} enableDamping={!reducedMotion()} dampingFactor={0.08} minDistance={300} maxDistance={150000} onStart={onUserCamera} />
       </Canvas>
       <div className="labels" ref={overlay} />
