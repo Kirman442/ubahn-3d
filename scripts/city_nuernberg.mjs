@@ -22,7 +22,9 @@ const PL = 'Plärrer';
 const pairKey = (a, b) => [a, b].sort().join('|');
 
 // Herkunft der Tiefe → Vertrag aus lib/depth.js (kind/quelle/methode)
-function depthKind(src) {
+function depthKind(src, h) {
+  // Gleishöhe aus den Längsschnitten der U-Bahn-Hefte (Stadt Nürnberg); Tiefe = Schiene − Gelände (DGM1) → abgeleitet
+  if (/^U-Bahn-Heft/.test(src)) return { kind: 'abgeleitet', quelle: `Schienenoberkante ${h.toFixed(2).replace('.', ',')} m ü. NN laut ${src.replace('U-Bahn-Heft: ', 'U-Bahn-Heft der Stadt Nürnberg, ')}; Tiefe = Schiene − Gelände (DGM1)` };
   if (/Bauwerkstiefe .*\(dewiki\)/.test(src)) return { kind: 'abgeleitet', quelle: `${src} (Schiene ≈ Bauwerkstiefe − 1 m)` };
   return { kind: 'modell', methode: src };
 }
@@ -66,7 +68,7 @@ for (const s of net.stations) {
     let lon = pf ? pf.lon : s.lon; let lat = pf ? pf.lat : s.lat;
     const shf = endShift[`${s.line}|${d || 'A'}|${s.name}`];
     if (shf) { lon += shf[0]; lat += shf[1]; }
-    stations.push({ id, line: s.line, name: s.name, lon: +lon.toFixed(7), lat: +lat.toFixed(7), z, ground: s.ground, src, ...depthKind(src), ...(d ? { ebene: d === 'A' ? 'Richtung A' : 'Richtung B', alt: d === 'B' } : {}) });
+    stations.push({ id, line: s.line, name: s.name, lon: +lon.toFixed(7), lat: +lat.toFixed(7), z, ground: s.ground, src, ...depthKind(src, pf ? pf.h : (s.platforms?.A?.h ?? s.ground + s.z)), ...(d ? { ebene: d === 'A' ? 'Richtung A' : 'Richtung B', alt: d === 'B' } : {}) });
     props.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: {
       id, name: s.name, line: s.line, opened: r.opened, closed: r.closed, names: r.names || [], interruptions: (r.interruptions || []).map((i) => ({ ...i, type: /Umbau/.test(i.type) ? 'Umbau' : 'Sanierung', text: i.type })),
       predecessor: r.predecessor || null, opened_ubahn: r.opened_ubahn, situation: r.situation, district: r.district, wiki_de: r.wiki_de, wikidata: r.wikidata, depth_m: -z } });

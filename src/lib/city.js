@@ -38,8 +38,8 @@ export const CITIES = [
     origin: { lon: 11.0767, lat: 49.4521 }, h0: 310, startYear: 1970,
     lines: [{ id: 'U1', color: '#0067A6' }, { id: 'U2', color: '#E2001A' }, { id: 'U3', color: '#00A3A0' }],
     dgm: 'DGM1 Bayern', search: 'z. B. Plärrer',
-    note: 'Nürnberg und Fürth. Tiefen zwischen den Bahnhöfen sind aus Gelände und Bauregeln geschätzt, nicht gemessen. U2 und U3 teilen zwischen Rothenburger Straße und Rathenauplatz dasselbe Gleis; die Röhren sind dort nur zur Lesbarkeit nebeneinander gezeichnet. Plärrer ist ein Richtungsbahnhof: je Linie liegt eine Fahrtrichtung auf Ebene −3, die andere auf −2. Gestrichelt: U3 Großreuth – Gebersdorf im Bau (Höhenlage geschätzt).',
-    attribution: 'Gelände: DGM1 © Bayerische Vermessungsverwaltung, geodaten.bayern.de (CC BY 4.0) · Geschichte und Tiefen: Wikipedia (CC BY-SA 4.0) · Lage: © OpenStreetMap-Mitwirkende (ODbL)',
+    note: 'Nürnberg und Fürth. Auf der U1 und an mehreren U3-Bahnhöfen folgen die Gleishöhen den Längsschnitten der U-Bahn-Hefte der Stadt Nürnberg; sonst sind die Tiefen aus Gelände und Bauregeln geschätzt. U2 und U3 teilen zwischen Rothenburger Straße und Rathenauplatz dasselbe Gleis; die Röhren sind dort nur zur Lesbarkeit nebeneinander gezeichnet. Plärrer ist ein Richtungsbahnhof: je Linie liegt eine Fahrtrichtung auf Ebene −3, die andere auf −2. Gestrichelt: U3 Großreuth – Gebersdorf im Bau (Höhenlage geschätzt).',
+    attribution: 'Gelände: DGM1 © Bayerische Vermessungsverwaltung, geodaten.bayern.de (CC BY 4.0) · Geschichte und Tiefen: Wikipedia (CC BY-SA 4.0) · Gleishöhen U1/U3: U-Bahn-Hefte der Stadt Nürnberg · Lage: © OpenStreetMap-Mitwirkende (ODbL)',
   },
 ];
 
