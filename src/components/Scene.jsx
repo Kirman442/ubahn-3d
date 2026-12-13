@@ -16,7 +16,7 @@ const CAM = new Map();
 const TAN = Math.tan(THREE.MathUtils.degToRad(42 / 2));
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-// Mausrad (eigene Behandlung, OrbitControls-Zoom aus): heranzoomen zum Punkt unter dem Mauszeiger, herauszoomen
+// Mausrad (eigene Behandlung; das Rad erreicht OrbitControls nicht, Zwei-Finger-Zoom auf dem Touchscreen bleibt bei OrbitControls): heranzoomen zum Punkt unter dem Mauszeiger, herauszoomen
 // zur Bildmitte. Kamera UND Drehpunkt werden gemeinsam auf den Punkt zu skaliert – so bleibt der Abstand zum
 // Drehpunkt zur Szene passend und jede Raststufe wirkt gleich stark (vorher wanderte der Drehpunkt ab).
 // Schritt nach Drehweg des Rads: eine Raststufe ≈ 100 px ≈ 12 %; viele kleine Ereignisse summieren sich.
@@ -28,10 +28,10 @@ function WheelZoom({ onUser }) {
   useEffect(() => {
     const el = gl.domElement;
     if (!controls || !el) return undefined;
-    controls.enableZoom = false;
     const ray = new THREE.Raycaster(); const ndc = new THREE.Vector2(); const plane = new THREE.Plane(); const hit = new THREE.Vector3();
     const wheel = (e) => {
       e.preventDefault();
+      e.stopPropagation(); // nicht an OrbitControls weitergeben (dessen enableZoom bleibt an, sonst fehlt das Fingerzoomen)
       const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
       if (!px) return;
       const k = (-Math.max(-300, Math.min(300, px)) / 100) * Math.log(ZOOM_PER_100PX); // <0: heran, >0: weg
@@ -51,8 +51,10 @@ function WheelZoom({ onUser }) {
       if (reducedMotion()) apply(pend.current.k);
       onUser?.();
     };
-    el.addEventListener('wheel', wheel, { passive: false });
-    return () => { el.removeEventListener('wheel', wheel); controls.enableZoom = true; pend.current.k = 0; };
+    // in der Capture-Phase am Elternelement abfangen: kommt vor dem Rad-Handler von OrbitControls an der Leinwand
+    const host = el.parentElement || el;
+    host.addEventListener('wheel', wheel, { passive: false, capture: true });
+    return () => { host.removeEventListener('wheel', wheel, { capture: true }); pend.current.k = 0; };
   }, [camera, controls, gl, onUser]);
 
   const apply = (k) => {
